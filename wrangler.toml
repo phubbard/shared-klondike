@@ -3,11 +3,11 @@ compatibility_date = "2026-12-01"
 pages_build_output_dir = "dist"
 
 # Group boards + per-deal par (Cloudflare D1). One-time setup:
-#   npx wrangler d1 create shared_klondike      # paste the database_id below
+#   npx wrangler d1 create shared_klondike      # database_id below; binding must stay "DB"
 #   npx wrangler d1 execute shared_klondike --remote --file db/schema.sql
 # Until the id is filled in, the Functions return 503 and the client keeps
 # a device-local board.
 [[d1_databases]]
 binding = "DB"
 database_name = "shared_klondike"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "ac3952ec-b0a1-4833-a991-cd2a9d724a59"

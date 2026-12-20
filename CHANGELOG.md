@@ -11,3 +11,6 @@ All notable changes to Shared Klondike. Format follows Keep a Changelog.
 - Game UI: DOM-rendered cards, tap-to-move and drag, undo, timer that pauses when the tab is hidden, auto-finish, give up.
 - Dev-only `Shift+S` replays the stored par solution so the win path can be exercised without playing 100+ moves.
 - Group boards keyed by the link (`?day=&g=`), first attempt official with best-of shown, result card for pasting, share sheet / `mailto:` for sending the daily link.
+
+### Changed
+- `wrangler.toml` points at the production D1 database (created 2026-12-19).
