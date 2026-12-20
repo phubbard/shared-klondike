@@ -3,7 +3,10 @@
 Draw-one Klondike, one deal per day, one scoreboard per link. Mail the link to
 your family; everyone plays the same deal; the board shows who won, in how
 many moves, how fast, with how many undos. Replay as often as you like; the
-first attempt is the one that counts.
+first attempt is the one that counts. The bar under the header shows the
+group, par and the current leader and opens the board; History lists every
+day since launch and every challenge deal the group has played; "New
+challenge deal" mints a seed word anyone can play at any time.
 
 See `DESIGN.md` for the decisions and `AGENTS.md` for the contribution rules.
 

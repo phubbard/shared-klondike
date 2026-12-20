@@ -47,6 +47,8 @@ const timeEl = $('#time');
 const subhead = $('#subhead');
 const undoBtn = $<HTMLButtonElement>('#undo-btn');
 const menuBtn = $<HTMLButtonElement>('#menu-btn');
+const boardBtn = $<HTMLButtonElement>('#board-btn');
+const giveupBtn = $<HTMLButtonElement>('#giveup-btn');
 const menu = $('#menu');
 const overlay = $('#overlay');
 const sheet = $('#sheet');
@@ -57,6 +59,7 @@ let par: number | null = null;
 let parBy: string | null = null;
 let updateReady = false;
 let timerId: number | null = null;
+let boardCache: api.BoardData | null = null; // latest board for the leader line
 
 // ---------------------------------------------------------------- overlay
 
@@ -305,17 +308,49 @@ function renderHud(): void {
   movesEl.textContent = String(game.moveCount);
   timeEl.textContent = fmtSecs(game.elapsedSecs());
   undoBtn.disabled = !game.canUndo();
+  giveupBtn.disabled = !game.started || !!game.outcome;
 }
 
 function renderSubhead(): void {
   const rec = store.getResult(key, group);
   const bits: string[] = [];
   bits.push(`<b>${esc(dealLabel(day, seed))}</b>`);
-  bits.push(group ? `board <b>${esc(group)}</b>` : 'solo (no board)');
-  if (par != null) bits.push(`par <b>${par}</b>${parBy ? ` by ${esc(parBy)}` : ''}`);
-  else bits.push('par pending');
+  if (par != null && parBy) bits.push(`par set by <b>${esc(parBy)}</b>`);
   if (rec) bits.push(`attempt <b>${rec.attempts + (game && !game.outcome ? 1 : 0)}</b>`);
+  else bits.push('first attempt');
   subhead.innerHTML = bits.join(' · ');
+  renderBar();
+}
+
+/** The leader is the best official win: fewest moves, then least time. */
+function leaderText(rows: api.BoardRow[]): string {
+  const wins = rows.filter((r) => !!r.won).sort((a, b) => a.moves - b.moves || a.secs - b.secs);
+  if (wins.length) return `👑 ${esc(wins[0].initials)} ${wins[0].moves}`;
+  if (rows.length) return `${rows.length} played, no win`;
+  return 'nobody yet';
+}
+
+function renderBar(): void {
+  const parBit = par != null ? `par <b>${par}</b>` : 'par pending';
+  if (!group) {
+    boardBtn.innerHTML = `🏆 Solo · ${parBit} · <span class="lead">tap to join a board</span>`;
+    return;
+  }
+  const rows = boardCache && boardCache.key === key && boardCache.group === group ? boardCache.rows : null;
+  const lead = rows ? leaderText(rows) : store.getResult(key, group) ? 'loading…' : 'nobody yet';
+  boardBtn.innerHTML = `🏆 <b>${esc(group)}</b> · ${parBit} · <span class="lead">${lead}</span>`;
+}
+
+/** Fetch the board for the leader line; the board sheet reuses the result. */
+async function refreshLeader(): Promise<api.BoardData | null> {
+  if (!group) return null;
+  const data = await api.fetchBoard(key, group);
+  if (data) {
+    boardCache = data;
+    if (data.par != null && (par == null || data.par < par)) par = data.par;
+    renderBar();
+  }
+  return data;
 }
 
 function startTimer(): void {
@@ -366,6 +401,7 @@ async function publishRun(rec: store.ResultRecord, run: store.RunResult, initial
         par = res.data.par;
         renderSubhead();
       }
+      void refreshLeader();
     }
   } else if (run.won && run.solution && (prevPar == null || run.moves < prevPar)) {
     // Solo wins still improve the shared par for this deal.
@@ -461,7 +497,7 @@ async function showBoard(): Promise<void> {
     return;
   }
   showSheet(`<h2>Board · ${esc(group)}</h2><p><span class="spinner"></span>Loading…</p>`);
-  const data = await api.fetchBoard(key, group);
+  const data = await refreshLeader();
   const mine = store.getResult(key, group);
   let rows: api.BoardRow[] = data?.rows ?? [];
   const myInitials = store.getInitials();
@@ -734,15 +770,25 @@ function toast(msg: string): void {
 
 // ---------------------------------------------------------------- menu & wiring
 
-menuBtn.addEventListener('click', () => {
-  menu.hidden = !menu.hidden;
-  menuBtn.setAttribute('aria-expanded', String(!menu.hidden));
+function setMenu(open: boolean): void {
+  menu.hidden = !open;
+  menuBtn.setAttribute('aria-expanded', String(open));
+}
+menuBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setMenu(menu.hidden);
+});
+// Tap anywhere else, or Escape, closes the menu.
+document.addEventListener('pointerdown', (e) => {
+  if (!menu.hidden && !menu.contains(e.target as Node) && e.target !== menuBtn) setMenu(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !menu.hidden) setMenu(false);
 });
 menu.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
   if (!btn) return;
-  menu.hidden = true;
-  menuBtn.setAttribute('aria-expanded', 'false');
+  setMenu(false);
   switch (btn.dataset.action) {
     case 'share-link':
       void shareLink();
@@ -792,6 +838,15 @@ function confirmSheet(title: string, body: string, yes: () => void): void {
   );
 }
 
+boardBtn.addEventListener('click', () => void showBoard());
+giveupBtn.addEventListener('click', () => {
+  if (game && !game.outcome && game.started) {
+    confirmSheet('Give up this attempt?', 'It is recorded as a loss with your moves and time so far.', () => {
+      game!.giveUp();
+      void finishAttempt();
+    });
+  }
+});
 undoBtn.addEventListener('click', () => {
   if (game?.undo()) {
     table.render(game.state);
@@ -804,7 +859,10 @@ overlay.addEventListener('click', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (!game) return;
   if (document.hidden) game.pause();
-  else game.resume();
+  else {
+    game.resume();
+    void refreshLeader();
+  }
   if (!document.hidden && updateReady && !game.started) location.reload();
 });
 document.addEventListener('keydown', (e) => {
@@ -845,6 +903,7 @@ async function boot(): Promise<void> {
   await resolveDeal();
   newAttempt();
   requestAnimationFrame(() => table.measure());
+  void refreshLeader();
   // Retry an unposted official result (we may have been offline).
   const rec = store.getResult(key, group);
   const initials = store.getInitials();
