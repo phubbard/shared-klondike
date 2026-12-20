@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Shared Klondike</title>
+    <meta name="description" content="Draw-one Klondike. One deal a day, one scoreboard per link. Mail the link to your family and see who wins in the fewest moves." />
+    <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e2e8f0" media="(prefers-color-scheme: light)" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-v1.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32-v1.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Klondike" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Shared Klondike" />
+    <meta property="og:title" content="Shared Klondike — today's deal" />
+    <meta property="og:description" content="Same deal for everyone on the link. Fewest moves, fastest time, fewest undos: you argue about which counts." />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hud">
+        <div class="title">♠ Shared Klondike</div>
+        <div class="stats" role="status" aria-live="off">
+          <span id="moves">0</span> moves · <span id="time">0:00</span>
+        </div>
+        <button id="undo-btn" class="icon-btn" aria-label="undo" title="Undo">↶</button>
+        <button id="menu-btn" class="icon-btn" aria-label="open menu" aria-expanded="false" aria-controls="menu">☰</button>
+      </header>
+      <div class="subhead" id="subhead" aria-live="polite"></div>
+
+      <nav id="menu" class="menu" hidden aria-label="menu">
+        <button class="menu-action" data-action="share-link">✉️ Send today's link</button>
+        <button class="menu-action" data-action="board">🏆 Group board</button>
+        <button class="menu-action" data-action="group">👥 Create or change group</button>
+        <button class="menu-action" data-action="restart">↻ New attempt at this deal</button>
+        <button class="menu-action" data-action="giveup">🏳️ Give up this attempt</button>
+        <button class="menu-action" data-action="initials">🔤 Change initials</button>
+        <button class="menu-action" data-action="about">ℹ️ About &amp; privacy</button>
+      </nav>
+
+      <section class="table" id="table" aria-label="card table">
+        <div class="toprow">
+          <div class="pile stock" id="stock" data-loc="stock" role="button" aria-label="stock"></div>
+          <div class="pile waste" id="waste" data-loc="waste" aria-label="waste"></div>
+          <div class="pile gap" aria-hidden="true"></div>
+          <div class="pile found" data-loc="found" data-suit="0" aria-label="spades foundation"></div>
+          <div class="pile found" data-loc="found" data-suit="1" aria-label="hearts foundation"></div>
+          <div class="pile found" data-loc="found" data-suit="2" aria-label="diamonds foundation"></div>
+          <div class="pile found" data-loc="found" data-suit="3" aria-label="clubs foundation"></div>
+        </div>
+        <div class="tableau" id="tableau"></div>
+      </section>
+
+      <div id="overlay" class="overlay" hidden>
+        <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

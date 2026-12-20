@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shared Klondike — privacy</title>
+<style>
+  :root { color-scheme: dark light; --bg:#0b0d10; --text:#e8ebef; --muted:#9ca3af; }
+  @media (prefers-color-scheme: light) { :root { --bg:#e2e8f0; --text:#0f172a; --muted:#475569; } }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif; line-height:1.5; }
+  main { max-width:640px; margin:0 auto; padding:24px 16px; }
+  .muted { color:var(--muted); }
+  a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy</h1>
+<p>Shared Klondike has no accounts, cookies, analytics, advertising, or third-party scripts and fonts. The game runs entirely in your browser and works offline.</p>
+<h2>What stays on your device</h2>
+<p>Your three initials, a random per-device id, your results per deal and group, and the solver's record of which shuffle is the day's deal. All of it lives in your browser's local storage and can be cleared with site data.</p>
+<h2>What leaves your device, and only when you post to a board</h2>
+<ul>
+  <li>Your three initials</li>
+  <li>Won or lost, number of moves, seconds, number of undos</li>
+  <li>The random per-device id, so your replays update one row rather than adding rows</li>
+  <li>The list of moves of a winning game, used only to verify that it beats par</li>
+  <li>The deal key (the date or seed word) and the group word from the link</li>
+</ul>
+<p>Boards are visible to anyone who has the link with that group word. No IP address or other identifier is stored. Shared records (par and boards) are kept in a Cloudflare D1 database.</p>
+<p class="muted"><a href="/">Back to the game</a></p>
+</main>
+</body>
+</html>
