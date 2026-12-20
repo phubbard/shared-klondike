@@ -13,7 +13,7 @@ All notable changes to Shared Klondike. Format follows Keep a Changelog.
 - Group boards keyed by the link (`?day=&g=`), first attempt official with best-of shown, result card for pasting, share sheet / `mailto:` for sending the daily link.
 - History sheet: every day since launch plus every deal the group has played, with the group's tally, your own result and par; tap to play or replay an old deal, or open any date.
 - `GET /api/history?g=` returning per-deal aggregates for a group (index `results_grp_ts`; re-run `db/schema.sql` to add it).
-- Status bar under the header: a board button showing the group, par and the current leader (best official win), and a Give up button, so neither needs the menu.
+- Status bar under the header: a board button showing the group, par and the current leader (best official win, moves and time), and a Give up button, so neither needs the menu.
 - "New challenge deal": mints an `adjective-noun-NN` seed word and shares the link; seed deals show up in the group's history once anyone posts.
 
 ### Changed

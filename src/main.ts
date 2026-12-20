@@ -325,7 +325,7 @@ function renderSubhead(): void {
 /** The leader is the best official win: fewest moves, then least time. */
 function leaderText(rows: api.BoardRow[]): string {
   const wins = rows.filter((r) => !!r.won).sort((a, b) => a.moves - b.moves || a.secs - b.secs);
-  if (wins.length) return `👑 ${esc(wins[0].initials)} ${wins[0].moves}`;
+  if (wins.length) return `👑 ${esc(wins[0].initials)} ${wins[0].moves} · ${fmtSecs(wins[0].secs)}`;
   if (rows.length) return `${rows.length} played, no win`;
   return 'nobody yet';
 }
