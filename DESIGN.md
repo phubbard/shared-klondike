@@ -139,6 +139,16 @@ days since launch (`LAUNCH_DAY` in `src/main.ts`) into the History sheet. A winn
 the par path above. Validation: initials `^[A-Z]{3}$` plus the template's
 blocklist; `moves ≥ 52` when `won`; `secs ≥ 0`; body ≤ 8 KB.
 
+`GET /api/stats?g=hubbards`
+→ `{ group, deals, rows: [{ initials, deals, wins, attempts, secs, moves,
+undos, bestMoves, bestSecs, lastTs }] }`, one row per device (shown by its
+latest initials; the device id is never returned), sums of the official
+attempt fields plus the best win. The client shows this "Group stats" sheet
+only once the device has won a deal on that board (a courtesy gate, checked
+in `localStorage`; the endpoint itself is as open as the board). The
+device-only "Your stats" sheet, by contrast, is computed from `localStorage`
+and makes no request.
+
 Everything fails soft on the client: with no backend (dev server, offline,
 D1 unbound) the board shows only this device's results from `localStorage`.
 
@@ -156,7 +166,7 @@ D1 unbound) the board shows only this device's results from `localStorage`.
 shared/engine.ts      pure rules, deal, move encoding (browser + Functions + tests)
 shared/solver.ts      deterministic best-first solver (browser Web Worker + tests)
 src/                  the PWA: DOM-rendered cards, game host, board, share
-functions/api/        Pages Functions: deal, board, history
+functions/api/        Pages Functions: deal, board, history, stats
 db/schema.sql         D1 schema
 tests/                node --test over shared/
 ```

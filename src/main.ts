@@ -539,8 +539,8 @@ async function showBoard(): Promise<void> {
        data ? `${rows.length} player${rows.length === 1 ? '' : 's'}${data.par != null ? ` · par ${data.par}` : ''}. Tap a column to sort. No single ranking on purpose.` : 'Offline or no server: showing only this device.'
      }</p>
      <div id="board-host"></div>
-     <div class="row"><button class="btn primary" data-action="share">✉️ Send the link</button><button class="btn" data-action="close">Close</button></div>`,
-    { share: () => void shareLink(), close: hideSheet },
+     <div class="row"><button class="btn primary" data-action="share">✉️ Send the link</button><button class="btn" data-action="gstats">📊 Group stats</button><button class="btn" data-action="close">Close</button></div>`,
+    { share: () => void shareLink(), gstats: () => void showGroupStats(), close: hideSheet },
   );
   render();
 }
@@ -765,9 +765,76 @@ function showStats(): void {
        ${row('Best win', bestWin ? `${bestWin.moves} moves · ${fmtSecs(bestWin.secs)} · ${esc(labelFor(bestWin.key))}` : '–')}
        ${row('Longest daily win streak', streak ? `${streak} day${streak === 1 ? '' : 's'}` : '–')}
      </tbody></table>
-     <div class="row"><button class="btn" data-action="history">🗓️ History</button><button class="btn" data-action="close">Close</button></div>`,
-    { history: () => void showHistory(), close: hideSheet },
+     <div class="row"><button class="btn" data-action="history">🗓️ History</button>${group ? '<button class="btn" data-action="gstats">📊 Group stats</button>' : ''}<button class="btn" data-action="close">Close</button></div>`,
+    { history: () => void showHistory(), gstats: () => void showGroupStats(), close: hideSheet },
   );
+}
+
+// ---------------------------------------------------------------- group stats (unlocked by a win)
+
+/** Has this device won any attempt on any deal of this group? */
+function hasWonInGroup(g: string): boolean {
+  return store.listResults(g).some(({ rec }) => rec.best.won || rec.first.won);
+}
+
+async function showGroupStats(): Promise<void> {
+  if (!group) {
+    promptGroup();
+    return;
+  }
+  if (!hasWonInGroup(group)) {
+    showSheet(
+      `<h2>Group stats · ${esc(group)}</h2>
+       <p>🔒 Everyone's totals on this board unlock once you have won a deal here. Any attempt counts, on any day or challenge deal.</p>
+       <div class="row"><button class="btn primary" data-action="history">🗓️ Pick a deal</button><button class="btn" data-action="close">Close</button></div>`,
+      { history: () => void showHistory(), close: hideSheet },
+    );
+    return;
+  }
+  showSheet(`<h2>Group stats · ${esc(group)}</h2><p><span class="spinner"></span>Loading…</p>`);
+  const data = await api.fetchGroupStats(group);
+  if (!data) {
+    showSheet(
+      `<h2>Group stats · ${esc(group)}</h2><p class="muted">Offline or no server; try again later.</p>
+       <div class="row"><button class="btn" data-action="close">Close</button></div>`,
+      { close: hideSheet },
+    );
+    return;
+  }
+  const me = store.getInitials();
+  const table = document.createElement('table');
+  table.className = 'board';
+  table.innerHTML = '<thead><tr><th>Who</th><th>Deals</th><th>Wins</th><th>Tries</th><th>Time</th><th>Best</th></tr></thead>';
+  const tbody = document.createElement('tbody');
+  for (const r of data.rows) {
+    const tr = document.createElement('tr');
+    if (me && r.initials === me) tr.className = 'me';
+    const pct = r.deals ? Math.round((r.wins / r.deals) * 100) : 0;
+    const cells = [
+      r.initials,
+      String(r.deals),
+      `${r.wins} (${pct}%)`,
+      String(r.attempts),
+      fmtLong(r.secs),
+      r.bestMoves != null ? `${r.bestMoves} · ${fmtSecs(r.bestSecs ?? 0)}` : '–',
+    ];
+    cells.forEach((text, i) => {
+      const td = document.createElement('td');
+      td.textContent = text;
+      if (i === 0) td.className = 'lbl';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  showSheet(
+    `<h2>Group stats · ${esc(group)}</h2>
+     <p class="muted">${data.rows.length} player${data.rows.length === 1 ? '' : 's'} over ${data.deals} deal${data.deals === 1 ? '' : 's'}. Wins and time count official first attempts; Best is the fewest-move win on any attempt. Unlocked because you have won here.</p>
+     <div id="gstats-host"></div>
+     <div class="row"><button class="btn" data-action="mine">⏱️ Your stats</button><button class="btn" data-action="close">Close</button></div>`,
+    { mine: () => showStatsGate(), close: hideSheet },
+  );
+  document.getElementById('gstats-host')!.appendChild(table);
 }
 
 function showChallenge(word = randomSeedWord()): void {
@@ -826,7 +893,7 @@ function showAbout(): void {
      <p><b>Par</b> is the fewest moves a solver found for this deal, checked on your device or fetched from the shared record. Beat it with a real game and your initials go on it.</p>
      <p><b>Replays</b> are unlimited. Your first attempt is your official entry; your best winning replay is shown beside it. A loss is never a best.</p>
      <p><b>History</b> lists every day since launch and every challenge deal your group has played, so you can go back to an old one; a first attempt on an old deal is still your official entry for it. <b>Challenge deals</b> are seed words in the link: fixed deals anyone can play at any time.</p>
-     <p><b>Privacy:</b> no accounts, cookies, analytics or third-party code. When you post to a board, the server stores your three initials, won/lost, moves, seconds, undo count, a random per-device id (so your replays update one row) and the move list of a winning game (to verify par). Nothing else. Anyone with the group word can see the board and the list of deals the group has played. Everything also works offline with a device-only board.</p>
+     <p><b>Privacy:</b> no accounts, cookies, analytics or third-party code. When you post to a board, the server stores your three initials, won/lost, moves, seconds, undo count, a random per-device id (so your replays update one row) and the move list of a winning game (to verify par). Nothing else. Anyone with the group word can see the board, the list of deals the group has played, and each player's totals across those deals (by initials). Everything also works offline with a device-only board.</p>
      <p class="muted" id="build-info"></p>
      <div class="row"><button class="btn" data-action="close">Close</button></div>`,
     { close: hideSheet },
@@ -877,6 +944,9 @@ menu.addEventListener('click', (e) => {
       break;
     case 'stats':
       showStatsGate();
+      break;
+    case 'group-stats':
+      void showGroupStats();
       break;
     case 'group':
       promptGroup();

@@ -108,6 +108,29 @@ export function fetchHistory(group: string): Promise<HistoryData | null> {
   return getJson<HistoryData>(`/api/history?g=${encodeURIComponent(group)}`);
 }
 
+export interface GroupStatsRow {
+  initials: string;
+  deals: number;
+  wins: number;
+  attempts: number;
+  secs: number;
+  moves: number;
+  undos: number;
+  bestMoves: number | null;
+  bestSecs: number | null;
+  lastTs: number;
+}
+
+export interface GroupStatsData {
+  group: string;
+  deals: number;
+  rows: GroupStatsRow[];
+}
+
+export function fetchGroupStats(group: string): Promise<GroupStatsData | null> {
+  return getJson<GroupStatsData>(`/api/stats?g=${encodeURIComponent(group)}`);
+}
+
 export interface BoardPostResult {
   ok?: boolean;
   first?: boolean;
