@@ -245,13 +245,32 @@ export class Table {
     return null;
   }
 
-  /** Drop target under a point: a column or a foundation. */
-  private dropTargetAt(x: number, y: number): { loc: Loc; el: HTMLElement } | null {
-    const el = document.elementFromPoint(x, y);
-    const pile = el?.closest('.col, .pile.found') as HTMLElement | null;
-    if (!pile) return null;
-    if (pile.classList.contains('found')) return { loc: { kind: 'found', suit: +pile.dataset.suit! }, el: pile };
-    return { loc: { kind: 'tab', col: +pile.dataset.col!, idx: -1 }, el: pile };
+  /** Drop target for a drag: the column or foundation that the dragged
+   *  card overlaps most, judged by the card's rectangle rather than the
+   *  pointer, so a card released a little short or long still lands.
+   *  Columns count all the way down to the bottom of the table. */
+  private dropTargetFor(pointerX: number, pointerY: number): { loc: Loc; el: HTMLElement } | null {
+    const left = pointerX - this.ghostOff.x;
+    const top = pointerY - this.ghostOff.y;
+    const card = { left, top, right: left + this.cw, bottom: top + this.cw * 1.4 };
+    const tableBottom = this.root.getBoundingClientRect().bottom;
+    let best: { loc: Loc; el: HTMLElement; score: number } | null = null;
+    const consider = (el: HTMLElement, loc: Loc, r: { left: number; top: number; right: number; bottom: number }) => {
+      const w = Math.min(card.right, r.right) - Math.max(card.left, r.left);
+      const h = Math.min(card.bottom, r.bottom) - Math.max(card.top, r.top);
+      if (w <= 0 || h <= 0) return;
+      const score = w * h;
+      if (!best || score > best.score) best = { loc, el, score };
+    };
+    this.founds.forEach((f, suit) => consider(f, { kind: 'found', suit }, f.getBoundingClientRect()));
+    (Array.from(this.tableau.children) as HTMLElement[]).forEach((colEl, c) => {
+      const r = colEl.getBoundingClientRect();
+      consider(colEl, { kind: 'tab', col: c, idx: -1 }, { left: r.left, top: r.top, right: r.right, bottom: Math.max(r.bottom, tableBottom) });
+    });
+    // Need a real overlap: at least a fifth of the card over the target.
+    const minScore = this.cw * this.cw * 1.4 * 0.2;
+    const b = best as { loc: Loc; el: HTMLElement; score: number } | null;
+    return b && b.score >= minScore ? { loc: b.loc, el: b.el } : null;
   }
 
   // ---- pointer events ----
@@ -278,7 +297,7 @@ export class Table {
     }
     if (this.ghost) {
       this.ghost.style.transform = `translate(${e.clientX - this.ghostOff.x}px, ${e.clientY - this.ghostOff.y}px)`;
-      const t = this.dropTargetAt(e.clientX, e.clientY);
+      const t = this.dropTargetFor(e.clientX, e.clientY);
       const tel = t?.el ?? null;
       if (tel !== this.hoverTarget) {
         this.hoverTarget?.classList.remove('drop-ok');
@@ -296,8 +315,8 @@ export class Table {
       this.h.onTap(p.loc);
       return;
     }
+    const t = this.dropTargetFor(e.clientX, e.clientY);
     this.endGhost();
-    const t = this.dropTargetAt(e.clientX, e.clientY);
     const ok = t ? this.h.onDrop(p.loc, t.loc) : false;
     if (!ok && this.state) this.render(this.state); // snap back
   };

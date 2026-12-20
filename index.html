@@ -20,14 +20,14 @@
   <body>
     <main class="shell">
       <header class="hud">
-        <div class="title">♠ Shared Klondike</div>
+        <div class="title">♠ <span class="long">Shared </span>Klondike</div>
+        <div class="subhead" id="subhead" aria-live="polite"></div>
         <div class="stats" role="status" aria-live="off">
           <span id="moves">0</span> moves · <span id="time">0:00</span>
         </div>
         <button id="undo-btn" class="icon-btn" aria-label="undo" title="Undo">↶</button>
         <button id="menu-btn" class="icon-btn" aria-label="open menu" aria-expanded="false" aria-controls="menu">☰</button>
       </header>
-      <div class="subhead" id="subhead" aria-live="polite"></div>
       <div class="bar">
         <button id="board-btn" class="bar-btn board-btn" title="Group board">🏆 Board</button>
         <button id="giveup-btn" class="bar-btn" title="Give up this attempt" disabled>🏳️ Give up</button>

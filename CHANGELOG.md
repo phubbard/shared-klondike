@@ -22,4 +22,7 @@ All notable changes to Shared Klondike. Format follows Keep a Changelog.
 - Best-of now means best *winning* attempt, on the server and on the device; a lost replay with fewer moves no longer displaces it, and the Best column is blank unless a win adds something to the official entry.
 - The menu is a floating dropdown that closes on outside tap or Escape; it no longer pushes the card table down (beta-tester feedback).
 - The subhead now shows the deal, who set par and the attempt number; group and par moved to the board button.
+- The deal and attempt line now sits in the header beside the title, saving a row of vertical space; the title shortens to "Klondike" on narrow phones (beta-tester feedback).
+- Dropping a dragged card is judged by where the card is, not where the finger is, and a column accepts a drop anywhere below its fan down to the bottom of the table (beta-tester feedback: "dropping is a little finicky").
+- Escape closes the board, history, challenge and other sheets; Enter submits the group name (beta-tester feedback).
 - The share text for a link names the day or challenge word instead of always saying "today".

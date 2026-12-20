@@ -8,6 +8,9 @@ group, par and the current leader's moves and time, and opens the board; History
 day since launch and every challenge deal the group has played; "New
 challenge deal" mints a seed word anyone can play at any time.
 
+Controls: tap a card to send it where it can go, or drag it; tap the stock
+to draw. Space or Enter draws, Cmd/Ctrl+Z undoes, Escape closes any sheet.
+
 See `DESIGN.md` for the decisions and `AGENTS.md` for the contribution rules.
 
 ```bash

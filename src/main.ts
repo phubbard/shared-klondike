@@ -569,6 +569,9 @@ function promptGroup(): void {
       cancel: hideSheet,
     },
   );
+  (document.getElementById('group') as HTMLInputElement).addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') (sheet.querySelector('[data-action="ok"]') as HTMLButtonElement).click();
+  });
 }
 
 function switchGroup(g: string | null): void {
@@ -853,8 +856,18 @@ undoBtn.addEventListener('click', () => {
     renderHud();
   }
 });
+/** A sheet can be dismissed unless it is busy or waiting for initials. */
+function sheetDismissible(): boolean {
+  return !overlay.hidden && !sheet.querySelector('.spinner') && !sheet.querySelector('#initials');
+}
 overlay.addEventListener('click', (e) => {
-  if (e.target === overlay && !sheet.querySelector('.spinner') && !sheet.querySelector('#initials')) hideSheet();
+  if (e.target === overlay && sheetDismissible()) hideSheet();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sheetDismissible()) {
+    e.preventDefault();
+    hideSheet();
+  }
 });
 document.addEventListener('visibilitychange', () => {
   if (!game) return;
