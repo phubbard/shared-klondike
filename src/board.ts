@@ -89,6 +89,25 @@ export function fetchBoard(key: string, group: string): Promise<BoardData | null
   return getJson<BoardData>(`/api/board?key=${encodeURIComponent(key)}&g=${encodeURIComponent(group)}`);
 }
 
+export interface HistoryItem {
+  key: string;
+  players: number;
+  won: number;
+  bestMoves: number | null;
+  bestBy: string | null;
+  lastTs: number;
+  par: number | null;
+}
+
+export interface HistoryData {
+  group: string;
+  items: HistoryItem[];
+}
+
+export function fetchHistory(group: string): Promise<HistoryData | null> {
+  return getJson<HistoryData>(`/api/history?g=${encodeURIComponent(group)}`);
+}
+
 export interface BoardPostResult {
   ok?: boolean;
   first?: boolean;
@@ -154,7 +173,9 @@ export function renderBoard(rows: BoardRow[], sort: SortKey, onSort: (k: SortKey
     const row = document.createElement('tr');
     if (r.me) row.className = 'me';
     const won = !!r.won;
-    const best = r.attempts > 1 ? `${r.bestWon ? '✅' : '❌'} ${r.bestMoves} · ${fmtSecs(r.bestSecs)}` : '–';
+    // Best is only ever a win, and only shown when it adds to the official entry.
+    const sameAsOfficial = won && r.bestMoves === r.moves && r.bestSecs === r.secs;
+    const best = r.bestWon && !sameAsOfficial ? `✅ ${r.bestMoves} · ${fmtSecs(r.bestSecs)}` : '–';
     const cells = [
       r.initials,
       won ? '✅ won' : '❌ lost',

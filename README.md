@@ -19,6 +19,6 @@ Backend (optional, the game works without it):
 ```bash
 npx wrangler d1 create shared_klondike
 # paste database_id into wrangler.toml, then
-npx wrangler d1 execute shared_klondike --remote --file db/schema.sql
+npx wrangler d1 execute shared_klondike --remote --file db/schema.sql   # idempotent; re-run after schema changes
 npx wrangler pages dev dist   # local Functions + D1
 ```

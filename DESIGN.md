@@ -97,7 +97,11 @@ Suits: 0 ♠ 1 ♥ 2 ♦ 3 ♣. Card id = suit·13 + (rank−1), rank 1 = Ace.
 ```
 
 Group codes are `[a-z0-9-]{2,24}`. The app lowercases and strips anything
-else. The day is pinned in the URL so a family across time zones plays the
+else. Seed words are `[a-z0-9-]{1,32}`; the "New challenge deal" action mints
+`adjective-noun-NN` from a small vendored word list, but any word in the URL
+works and is a fixed deal forever. Old days are playable from the History
+sheet or by editing `day=`; a first attempt on an old deal is still the
+official entry for that day on that board. The day is pinned in the URL so a family across time zones plays the
 same deal; a link with no day uses the device's local date at open time.
 
 ## API (Pages Functions, JSON)
@@ -121,8 +125,17 @@ bestWon, bestMoves, bestSecs, ts }] }`
 `POST /api/board` body `{ key, g, player, initials, won, moves, secs, undos,
 solution? }`
 First post for `(key, g, player)` creates the official row. Later posts only
-bump `attempts` and update `best*` when the run is better (won beats lost,
-then fewer moves, then less time). A winning `solution` is also run through
+bump `attempts` and update `best*` when the run is a win that beats the
+stored best (fewer moves, then less time). A loss is never a best: fewer
+moves in a lost game does not mean a better game. `best*` columns of a row
+whose `best_won = 0` are the official attempt's numbers and are not shown.
+
+`GET /api/history?g=hubbards`
+→ `{ group, items: [{ key, players, won, bestMoves, bestBy, lastTs, par }] }`,
+one item per deal the group has any result for, newest activity first, at
+most 200. Aggregates only; nothing a player did not already post. The
+client merges this with its own `localStorage` results and the calendar of
+days since launch (`LAUNCH_DAY` in `src/main.ts`) into the History sheet. A winning `solution` is also run through
 the par path above. Validation: initials `^[A-Z]{3}$` plus the template's
 blocklist; `moves ≥ 52` when `won`; `secs ≥ 0`; body ≤ 8 KB.
 
@@ -143,7 +156,7 @@ D1 unbound) the board shows only this device's results from `localStorage`.
 shared/engine.ts      pure rules, deal, move encoding (browser + Functions + tests)
 shared/solver.ts      deterministic best-first solver (browser Web Worker + tests)
 src/                  the PWA: DOM-rendered cards, game host, board, share
-functions/api/        Pages Functions: deal, board
+functions/api/        Pages Functions: deal, board, history
 db/schema.sql         D1 schema
 tests/                node --test over shared/
 ```

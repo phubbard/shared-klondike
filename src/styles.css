@@ -389,6 +389,34 @@ table.board tr.me td {
   color: var(--marker);
   font-weight: 600;
 }
+table.board tr.now td {
+  background: var(--track);
+}
+table.board td.lbl a {
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--muted);
+}
+table.board td.lbl a:hover {
+  border-bottom-color: var(--text);
+}
+.sheet input[type='date'] {
+  font: inherit;
+  font-size: 15px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  color-scheme: dark light;
+}
+.sheet .seedword {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin: 10px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
 .ok {
   color: var(--ok);
 }

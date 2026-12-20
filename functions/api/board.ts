@@ -89,7 +89,11 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
     .first<{ attempts: number }>();
 
   // Atomic upsert: official columns are written only on first insert; later
-  // posts bump attempts, refresh initials, and replace best_* only if better.
+  // posts bump attempts, refresh initials, and replace best_* only when the
+  // new run is a win that beats the stored best (a loss is never a best).
+  const better = `excluded.best_won = 1 AND (results.best_won = 0
+           OR excluded.best_moves < results.best_moves
+           OR (excluded.best_moves = results.best_moves AND excluded.best_secs < results.best_secs))`;
   await db
     .prepare(
       `INSERT INTO results (key, grp, player, initials, won, moves, secs, undos, attempts, best_won, best_moves, best_secs, ts)
@@ -97,18 +101,9 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
        ON CONFLICT(key, grp, player) DO UPDATE SET
          initials = excluded.initials,
          attempts = results.attempts + 1,
-         best_won = CASE WHEN excluded.best_won > results.best_won
-           OR (excluded.best_won = results.best_won AND (excluded.best_moves < results.best_moves
-             OR (excluded.best_moves = results.best_moves AND excluded.best_secs < results.best_secs)))
-           THEN excluded.best_won ELSE results.best_won END,
-         best_moves = CASE WHEN excluded.best_won > results.best_won
-           OR (excluded.best_won = results.best_won AND (excluded.best_moves < results.best_moves
-             OR (excluded.best_moves = results.best_moves AND excluded.best_secs < results.best_secs)))
-           THEN excluded.best_moves ELSE results.best_moves END,
-         best_secs = CASE WHEN excluded.best_won > results.best_won
-           OR (excluded.best_won = results.best_won AND (excluded.best_moves < results.best_moves
-             OR (excluded.best_moves = results.best_moves AND excluded.best_secs < results.best_secs)))
-           THEN excluded.best_secs ELSE results.best_secs END`,
+         best_won = CASE WHEN ${better} THEN excluded.best_won ELSE results.best_won END,
+         best_moves = CASE WHEN ${better} THEN excluded.best_moves ELSE results.best_moves END,
+         best_secs = CASE WHEN ${better} THEN excluded.best_secs ELSE results.best_secs END`,
     )
     .bind(key, g, player, initials, wonInt, moves, secs, undos, Date.now())
     .run();

@@ -33,3 +33,7 @@ CREATE TABLE IF NOT EXISTS results (
 );
 
 CREATE INDEX IF NOT EXISTS results_key_grp ON results (key, grp);
+-- Group history (GET /api/history): all deals a group has played, newest first.
+-- The schema is idempotent; re-run the execute command above after pulling to
+-- pick up new indexes.
+CREATE INDEX IF NOT EXISTS results_grp_ts ON results (grp, ts);

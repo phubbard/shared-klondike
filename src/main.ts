@@ -6,6 +6,7 @@ import * as store from './store.ts';
 import * as api from './board.ts';
 import { dealLabel, dealUrl, fmtDay, fmtSecs, resultText, shareText, copyText } from './share.ts';
 import { registerServiceWorker } from './pwa.ts';
+import { randomSeedWord } from './words.ts';
 import type { SolveMessage } from './solver.worker.ts';
 
 // ---------------------------------------------------------------- URL
@@ -25,6 +26,9 @@ export function normalizeGroup(v: string | null): string | null {
   const g = v.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 24);
   return g.length >= 2 ? g : null;
 }
+
+/** First day the game existed; the archive lists every day from here on. */
+const LAUNCH_DAY = '2026-12-19';
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
@@ -508,7 +512,7 @@ async function showBoard(): Promise<void> {
 async function shareLink(preferMail = false): Promise<void> {
   const url = dealUrl(day, seed, group);
   const title = `Shared Klondike — ${dealLabel(day, seed)}`;
-  const text = `Today's Klondike deal${group ? ` for the "${group}" board` : ''}: ${day ? fmtDay(day) : seed}. Same cards for everyone; first attempt counts.`;
+  const text = `${seed ? 'Klondike challenge deal' : 'Klondike deal'}${group ? ` for the "${group}" board` : ''}: ${day ? fmtDay(day) : `"${seed}"`}. Same cards for everyone; first attempt counts.`;
   const r = await shareText(title, text, url, preferMail);
   if (r === 'clipboard') toast('Link copied to clipboard.');
 }
@@ -540,6 +544,164 @@ function switchGroup(g: string | null): void {
   if (g) void showBoard();
 }
 
+// ---------------------------------------------------------------- history & challenges
+
+interface ArchiveItem {
+  key: string;
+  day: string | null;
+  seed: string | null;
+  sortDay: string; // ISO date used for ordering
+  server?: api.HistoryItem;
+  mine?: store.ResultRecord;
+}
+
+function isoFromTs(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function addDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + n);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+/** Merge the group's server history, this device's results and the run of
+ *  days since launch into one list, newest first. */
+function buildArchive(server: api.HistoryItem[] | null): ArchiveItem[] {
+  const items = new Map<string, ArchiveItem>();
+  const ensure = (k: string): ArchiveItem | null => {
+    const have = items.get(k);
+    if (have) return have;
+    let it: ArchiveItem;
+    if (k.startsWith('day:')) it = { key: k, day: k.slice(4), seed: null, sortDay: k.slice(4) };
+    else if (k.startsWith('seed:')) it = { key: k, day: null, seed: k.slice(5), sortDay: '' };
+    else return null;
+    items.set(k, it);
+    return it;
+  };
+  const today = localToday();
+  for (let d = today; d >= LAUNCH_DAY; d = addDays(d, -1)) ensure(dayKey(d));
+  for (const h of server ?? []) {
+    const it = ensure(h.key);
+    if (!it) continue;
+    it.server = h;
+    if (!it.day) it.sortDay = isoFromTs(h.lastTs);
+  }
+  for (const { key: k, rec } of store.listResults(group)) {
+    const it = ensure(k);
+    if (!it) continue;
+    it.mine = rec;
+    if (!it.day) it.sortDay = isoFromTs(rec.first.ts) > it.sortDay ? isoFromTs(rec.first.ts) : it.sortDay;
+  }
+  ensure(key)!; // the current deal is always listed
+  return Array.from(items.values()).sort((a, b) => b.sortDay.localeCompare(a.sortDay) || (a.day ? -1 : 1));
+}
+
+async function showHistory(): Promise<void> {
+  const title = group ? `History · ${esc(group)}` : 'History';
+  showSheet(`<h2>${title}</h2><p><span class="spinner"></span>Loading…</p>`);
+  const data = group ? await api.fetchHistory(group) : null;
+  const items = buildArchive(data?.items ?? null);
+  const table = document.createElement('table');
+  table.className = 'board';
+  table.innerHTML = `<thead><tr><th>Deal</th><th>${group ? 'Group' : ''}</th><th>You</th><th>Par</th></tr></thead>`;
+  const tbody = document.createElement('tbody');
+  for (const it of items) {
+    const tr = document.createElement('tr');
+    if (it.key === key) tr.className = 'now';
+    const label = document.createElement('td');
+    label.className = 'lbl';
+    const a = document.createElement('a');
+    a.href = dealUrl(it.day, it.seed, group);
+    a.textContent = it.key === key ? `${dealLabel(it.day, it.seed)} (open)` : dealLabel(it.day, it.seed);
+    label.appendChild(a);
+    tr.appendChild(label);
+    const grp = document.createElement('td');
+    if (it.server) {
+      const s = it.server;
+      const best = s.bestMoves != null ? ` · best ${s.bestMoves}${s.bestBy ? ` ${s.bestBy}` : ''}` : '';
+      grp.textContent = `${s.players} played, ${s.won} won${best}`;
+    } else grp.textContent = group ? '–' : '';
+    tr.appendChild(grp);
+    const me = document.createElement('td');
+    if (it.mine) {
+      const f = it.mine.first;
+      me.textContent = `${f.won ? '✅' : '❌'} ${f.moves}` + (it.mine.attempts > 1 && it.mine.best.won && (!f.won || it.mine.best.moves < f.moves) ? ` · best ${it.mine.best.moves}` : '');
+      me.className = f.won ? 'ok' : 'bad';
+    } else me.textContent = '–';
+    tr.appendChild(me);
+    const parTd = document.createElement('td');
+    const p = it.server?.par ?? (it.key === key ? par : store.getDeal(it.key)?.par ?? null);
+    parTd.textContent = p != null ? String(p) : '–';
+    tr.appendChild(parTd);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  const played = items.filter((i) => i.server || i.mine).length;
+  showSheet(
+    `<h2>${title}</h2>
+     <p class="muted">${
+       group
+         ? data
+           ? `Every deal this group has played, plus every day since launch. ${played} with results. Tap a deal to play or replay it; a first attempt on an old deal is still your official entry for that day.`
+           : 'Offline or no server: showing only this device and the calendar.'
+         : 'No group: showing this device only. Join a group to see what others have played.'
+     }</p>
+     <div id="archive-host"></div>
+     <form class="row" id="any-day"><input type="date" id="pick-day" min="2000-01-01" max="${localToday()}" value="${day ?? localToday()}" /><button class="btn" type="submit">Open that day</button></form>
+     <div class="row"><button class="btn primary" data-action="challenge">🎲 New challenge deal</button><button class="btn" data-action="close">Close</button></div>`,
+    { challenge: () => showChallenge(), close: hideSheet },
+  );
+  document.getElementById('archive-host')!.appendChild(table);
+  document.getElementById('any-day')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = validDay((document.getElementById('pick-day') as HTMLInputElement).value);
+    if (v) location.href = dealUrl(v, null, group);
+  });
+}
+
+function showChallenge(word = randomSeedWord()): void {
+  const render = (w: string) => {
+    showSheet(
+      `<h2>Challenge deal</h2>
+       <p class="muted">A seed word picks a fixed deal that anyone can play any time, ${group ? `on the <b>${esc(group)}</b> board` : 'solo'}. Send the link and the same cards come up for everyone. The first person to open it checks that it can be won.</p>
+       <div class="seedword">${esc(w)}</div>
+       <pre>${esc(dealUrl(null, w, group))}</pre>
+       <div class="row">
+         <button class="btn primary" data-action="play">Play it now</button>
+         <button class="btn" data-action="send">✉️ Send the link</button>
+         <button class="btn" data-action="copy">Copy link</button>
+         <button class="btn" data-action="another">Another word</button>
+         <button class="btn" data-action="close">Close</button>
+       </div>
+       <p class="muted" id="challenge-note"></p>`,
+      {
+        play: () => {
+          location.href = dealUrl(null, w, group);
+        },
+        send: async () => {
+          const r = await shareText(
+            `Shared Klondike — challenge "${w}"`,
+            `A Klondike challenge deal${group ? ` for the "${group}" board` : ''}: "${w}". Same cards for everyone; first attempt counts.`,
+            dealUrl(null, w, group),
+          );
+          const el = document.getElementById('challenge-note');
+          if (el) el.textContent = r === 'clipboard' ? 'Copied to clipboard.' : r === 'failed' ? 'Share cancelled.' : '';
+        },
+        copy: async () => {
+          const r = await copyText(dealUrl(null, w, group));
+          const el = document.getElementById('challenge-note');
+          if (el) el.textContent = r === 'clipboard' ? 'Copied.' : 'Could not copy — select the link above.';
+        },
+        another: () => render(randomSeedWord()),
+        close: hideSheet,
+      },
+    );
+  };
+  render(word);
+}
+
 function showAbout(): void {
   fetch('/build.json', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
@@ -553,8 +715,9 @@ function showAbout(): void {
      <p>Draw-one Klondike, unlimited passes through the stock. One deal per calendar day; the link pins the day and the group, so everyone on it plays the same cards.</p>
      <p><b>Moves:</b> every card action is one move and every flip from the stock is one move, as in Windows Solitaire. Undo takes the move back but is counted separately.</p>
      <p><b>Par</b> is the fewest moves a solver found for this deal, checked on your device or fetched from the shared record. Beat it with a real game and your initials go on it.</p>
-     <p><b>Replays</b> are unlimited. Your first attempt is your official entry; your best is shown beside it.</p>
-     <p><b>Privacy:</b> no accounts, cookies, analytics or third-party code. When you post to a board, the server stores your three initials, won/lost, moves, seconds, undo count, a random per-device id (so your replays update one row) and the move list of a winning game (to verify par). Nothing else. Everything also works offline with a device-only board.</p>
+     <p><b>Replays</b> are unlimited. Your first attempt is your official entry; your best winning replay is shown beside it. A loss is never a best.</p>
+     <p><b>History</b> lists every day since launch and every challenge deal your group has played, so you can go back to an old one; a first attempt on an old deal is still your official entry for it. <b>Challenge deals</b> are seed words in the link: fixed deals anyone can play at any time.</p>
+     <p><b>Privacy:</b> no accounts, cookies, analytics or third-party code. When you post to a board, the server stores your three initials, won/lost, moves, seconds, undo count, a random per-device id (so your replays update one row) and the move list of a winning game (to verify par). Nothing else. Anyone with the group word can see the board and the list of deals the group has played. Everything also works offline with a device-only board.</p>
      <p class="muted" id="build-info"></p>
      <div class="row"><button class="btn" data-action="close">Close</button></div>`,
     { close: hideSheet },
@@ -586,6 +749,12 @@ menu.addEventListener('click', (e) => {
       break;
     case 'board':
       void showBoard();
+      break;
+    case 'history':
+      void showHistory();
+      break;
+    case 'challenge':
+      showChallenge();
       break;
     case 'group':
       promptGroup();

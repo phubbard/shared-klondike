@@ -79,10 +79,30 @@ export function setResult(key: string, group: string | null, rec: ResultRecord):
   set(resultKey(key, group), rec);
 }
 
+/** A run is "better" only if it is a win that beats the other: a loss is
+ *  never a best, whatever its move count. */
 export function isBetter(a: RunResult, b: RunResult): boolean {
-  if (a.won !== b.won) return a.won;
+  if (!a.won) return false;
+  if (!b.won) return true;
   if (a.moves !== b.moves) return a.moves < b.moves;
   return a.secs < b.secs;
+}
+
+/** Every result this device holds for a group (null = solo), keyed by deal. */
+export function listResults(group: string | null): { key: string; rec: ResultRecord }[] {
+  const suffix = `|${group ?? ''}`;
+  const out: { key: string; rec: ResultRecord }[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('sk.result.') || !k.endsWith(suffix)) continue;
+      const rec = get<ResultRecord>(k);
+      if (rec) out.push({ key: k.slice('sk.result.'.length, -suffix.length), rec });
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return out;
 }
 
 /** Record a finished run; returns the updated record and whether it was the
