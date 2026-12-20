@@ -6,7 +6,8 @@ many moves, how fast, with how many undos. Replay as often as you like; the
 first attempt is the one that counts. The bar under the header shows the
 group, par and the current leader's moves and time, and opens the board; History lists every
 day since launch and every challenge deal the group has played; "New
-challenge deal" mints a seed word anyone can play at any time.
+challenge deal" mints a seed word anyone can play at any time. "Your stats"
+adds up everything on this device, time included, behind a confirmation.
 
 Controls: tap a card to send it where it can go, or drag it; tap the stock
 to draw. Space or Enter draws, Cmd/Ctrl+Z undoes, Escape closes any sheet.

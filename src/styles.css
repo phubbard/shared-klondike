@@ -471,6 +471,9 @@ table.board tr.me td {
 table.board tr.now td {
   background: var(--track);
 }
+table.board td.lbl {
+  color: var(--muted);
+}
 table.board td.lbl a {
   color: var(--text);
   text-decoration: none;

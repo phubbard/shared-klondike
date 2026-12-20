@@ -689,8 +689,8 @@ async function showHistory(): Promise<void> {
      }</p>
      <div id="archive-host"></div>
      <form class="row" id="any-day"><input type="date" id="pick-day" min="2000-01-01" max="${localToday()}" value="${day ?? localToday()}" /><button class="btn" type="submit">Open that day</button></form>
-     <div class="row"><button class="btn primary" data-action="challenge">🎲 New challenge deal</button><button class="btn" data-action="close">Close</button></div>`,
-    { challenge: () => showChallenge(), close: hideSheet },
+     <div class="row"><button class="btn primary" data-action="challenge">🎲 New challenge deal</button><button class="btn" data-action="stats">⏱️ Your stats</button><button class="btn" data-action="close">Close</button></div>`,
+    { challenge: () => showChallenge(), stats: () => showStatsGate(), close: hideSheet },
   );
   document.getElementById('archive-host')!.appendChild(table);
   document.getElementById('any-day')!.addEventListener('submit', (e) => {
@@ -698,6 +698,76 @@ async function showHistory(): Promise<void> {
     const v = validDay((document.getElementById('pick-day') as HTMLInputElement).value);
     if (v) location.href = dealUrl(v, null, group);
   });
+}
+
+// ---------------------------------------------------------------- personal stats (device only)
+
+function fmtLong(secs: number): string {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`;
+}
+
+/** "Do you really want to look?" gate, then the totals. Nothing here
+ *  leaves the device; it is computed from the results stored locally. */
+function showStatsGate(): void {
+  showSheet(
+    `<h2>Your stats</h2>
+     <p>This adds up every attempt recorded on this device, time included. Some people would rather not know.</p>
+     <p class="muted">Computed locally from your own results; nothing is sent anywhere.</p>
+     <div class="row"><button class="btn primary" data-action="yes">Show me</button><button class="btn" data-action="no">I'd rather not</button></div>`,
+    { yes: () => showStats(), no: hideSheet },
+  );
+}
+
+function showStats(): void {
+  const all = store.listAllResults();
+  let deals = 0, attempts = 0, wins = 0, secs = 0, moves = 0, undos = 0, exact = true;
+  let bestWin: { moves: number; secs: number; key: string } | null = null;
+  const dayWins = new Set<string>();
+  for (const { key: k, rec } of all) {
+    deals++;
+    attempts += rec.attempts;
+    const t = store.totals(rec);
+    wins += t.wins;
+    secs += t.secs;
+    moves += t.moves;
+    undos += t.undos;
+    exact = exact && t.exact;
+    if (rec.best.won && (!bestWin || rec.best.moves < bestWin.moves || (rec.best.moves === bestWin.moves && rec.best.secs < bestWin.secs))) {
+      bestWin = { moves: rec.best.moves, secs: rec.best.secs, key: k };
+    }
+    if (rec.best.won && k.startsWith('day:')) dayWins.add(k.slice(4));
+  }
+  // Longest run of consecutive calendar days with a win.
+  let streak = 0;
+  for (const d of dayWins) {
+    if (dayWins.has(addDays(d, -1))) continue;
+    let n = 1;
+    while (dayWins.has(addDays(d, n))) n++;
+    streak = Math.max(streak, n);
+  }
+  const labelFor = (k: string) => (k.startsWith('day:') ? fmtDay(k.slice(4)) : `deal "${k.slice(5)}"`);
+  const row = (k: string, v: string) => `<tr><td class="lbl">${k}</td><td>${v}</td></tr>`;
+  const pct = attempts ? Math.round((wins / attempts) * 100) : 0;
+  showSheet(
+    `<h2>Your stats</h2>
+     <p class="muted">Everything recorded on this device${exact ? '' : ', with early records reconstructed from first and best attempts'}. Abandoned attempts are not counted.</p>
+     <table class="board"><tbody>
+       ${row('Deals played', String(deals))}
+       ${row('Attempts', String(attempts))}
+       ${row('Wins', `${wins} (${pct}%)`)}
+       ${row('Time spent', `<b>${fmtLong(secs)}</b>`)}
+       ${row('Average attempt', attempts ? fmtSecs(Math.round(secs / attempts)) : '–')}
+       ${row('Cards moved', String(moves))}
+       ${row('Undos', String(undos))}
+       ${row('Best win', bestWin ? `${bestWin.moves} moves · ${fmtSecs(bestWin.secs)} · ${esc(labelFor(bestWin.key))}` : '–')}
+       ${row('Longest daily win streak', streak ? `${streak} day${streak === 1 ? '' : 's'}` : '–')}
+     </tbody></table>
+     <div class="row"><button class="btn" data-action="history">🗓️ History</button><button class="btn" data-action="close">Close</button></div>`,
+    { history: () => void showHistory(), close: hideSheet },
+  );
 }
 
 function showChallenge(word = randomSeedWord()): void {
@@ -804,6 +874,9 @@ menu.addEventListener('click', (e) => {
       break;
     case 'challenge':
       showChallenge();
+      break;
+    case 'stats':
+      showStatsGate();
       break;
     case 'group':
       promptGroup();

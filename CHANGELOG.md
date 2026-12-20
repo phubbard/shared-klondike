@@ -15,6 +15,7 @@ All notable changes to Shared Klondike. Format follows Keep a Changelog.
 - `GET /api/history?g=` returning per-deal aggregates for a group (index `results_grp_ts`; re-run `db/schema.sql` to add it).
 - Status bar under the header: a board button showing the group, par and the current leader (best official win, moves and time), and a Give up button, so neither needs the menu.
 - Card movement is animated: on every move, undo and auto-finish step, each card that changed place slides from where it was to where it is (FLIP over the re-render), and a card that turns face up in place flips. Honours `prefers-reduced-motion`.
+- "Your stats (this device)": deals, attempts, wins, total time, average attempt, cards moved, undos, best win and longest daily win streak, computed entirely from local storage behind a "do you really want to look?" confirmation (beta-tester request). Records now keep running totals per deal; earlier records are reconstructed from first and best attempts.
 - "New challenge deal": mints an `adjective-noun-NN` seed word and shares the link; seed deals show up in the group's history once anyone posts.
 
 ### Changed

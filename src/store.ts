@@ -26,6 +26,11 @@ export interface ResultRecord {
   attempts: number;
   posted: boolean; // official row reached the server
   pendingBest?: boolean; // best changed since last successful post
+  // Device-only running totals over every finished attempt (for "your stats").
+  totalSecs?: number;
+  totalMoves?: number;
+  totalUndos?: number;
+  wins?: number;
 }
 
 function get<T>(k: string): T | null {
@@ -110,19 +115,68 @@ export function listResults(group: string | null): { key: string; rec: ResultRec
 export function recordRun(key: string, group: string | null, run: RunResult): { rec: ResultRecord; first: boolean } {
   const prev = getResult(key, group);
   if (!prev) {
-    const rec: ResultRecord = { first: run, best: run, attempts: 1, posted: false };
+    const rec: ResultRecord = {
+      first: run,
+      best: run,
+      attempts: 1,
+      posted: false,
+      totalSecs: run.secs,
+      totalMoves: run.moves,
+      totalUndos: run.undos,
+      wins: run.won ? 1 : 0,
+    };
     setResult(key, group, rec);
     return { rec, first: true };
   }
   const better = isBetter(run, prev.best);
+  const t = totals(prev);
   const rec: ResultRecord = {
     ...prev,
     attempts: prev.attempts + 1,
     best: better ? run : prev.best,
     pendingBest: true,
+    totalSecs: t.secs + run.secs,
+    totalMoves: t.moves + run.moves,
+    totalUndos: t.undos + run.undos,
+    wins: t.wins + (run.won ? 1 : 0),
   };
   setResult(key, group, rec);
   return { rec, first: false };
+}
+
+/** Running totals for a record; records written before totals existed are
+ *  reconstructed from the first and best attempts, which undercounts. */
+export function totals(rec: ResultRecord): { secs: number; moves: number; undos: number; wins: number; exact: boolean } {
+  if (typeof rec.totalSecs === 'number') {
+    return { secs: rec.totalSecs, moves: rec.totalMoves ?? 0, undos: rec.totalUndos ?? 0, wins: rec.wins ?? 0, exact: true };
+  }
+  const extra = rec.attempts > 1 && rec.best !== rec.first && (rec.best.ts !== rec.first.ts || rec.best.secs !== rec.first.secs);
+  return {
+    secs: rec.first.secs + (extra ? rec.best.secs : 0),
+    moves: rec.first.moves + (extra ? rec.best.moves : 0),
+    undos: rec.first.undos + (extra ? rec.best.undos : 0),
+    wins: (rec.first.won ? 1 : 0) + (extra && rec.best.won ? 1 : 0),
+    exact: false,
+  };
+}
+
+/** Every result on this device across all groups. */
+export function listAllResults(): { key: string; group: string | null; rec: ResultRecord }[] {
+  const out: { key: string; group: string | null; rec: ResultRecord }[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('sk.result.')) continue;
+      const body = k.slice('sk.result.'.length);
+      const bar = body.lastIndexOf('|');
+      if (bar < 0) continue;
+      const rec = get<ResultRecord>(k);
+      if (rec) out.push({ key: body.slice(0, bar), group: body.slice(bar + 1) || null, rec });
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return out;
 }
 
 export function getLastGroup(): string | null {
