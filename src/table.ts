@@ -16,6 +16,10 @@ export interface TableHandlers {
 }
 
 const DRAG_THRESHOLD = 6;
+/** Card flight time in ms; keep in step with `.card.flying` in styles.css. */
+export const FLY_MS = 180;
+
+const reduceMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export class Table {
   private root: HTMLElement;
@@ -66,6 +70,48 @@ export class Table {
     this.fanUp = Math.round(this.cw * 0.42);
     this.fanDown = Math.round(this.cw * 0.16);
     if (this.state) this.render(this.state);
+  }
+
+  /** Re-render and slide every card that changed place from where it was
+   *  to where it is now (FLIP). Cards that turn face up get a flip. */
+  renderAnimated(s: State): void {
+    if (reduceMotion()) {
+      this.render(s);
+      return;
+    }
+    const before = new Map<string, { r: DOMRect; up: boolean }>();
+    this.root.querySelectorAll<HTMLElement>('.card[data-card]').forEach((el) => {
+      if (el.style.visibility === 'hidden') return; // being dragged: no origin to fly from
+      before.set(el.dataset.card!, { r: el.getBoundingClientRect(), up: el.classList.contains('up') });
+    });
+    this.render(s);
+    const movers: HTMLElement[] = [];
+    this.root.querySelectorAll<HTMLElement>('.card[data-card]').forEach((el) => {
+      const old = before.get(el.dataset.card!);
+      if (!old) return;
+      const now = el.getBoundingClientRect();
+      const dx = old.r.left - now.left;
+      const dy = old.r.top - now.top;
+      const moved = Math.abs(dx) >= 1 || Math.abs(dy) >= 1;
+      // A card that turned face up in place flips; one that also moved flies
+      // instead (a running animation would override the flight transform).
+      if (!old.up && el.classList.contains('up') && !moved) {
+        el.classList.add('flip');
+        window.setTimeout(() => el.classList.remove('flip'), 300);
+      }
+      if (!moved) return;
+      el.classList.add('flying');
+      el.style.transition = 'none';
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+      movers.push(el);
+    });
+    if (!movers.length) return;
+    void this.root.offsetWidth; // commit the start positions
+    movers.forEach((el) => {
+      el.style.transition = '';
+      el.style.transform = '';
+    });
+    window.setTimeout(() => movers.forEach((el) => el.classList.remove('flying')), FLY_MS + 40);
   }
 
   render(s: State): void {

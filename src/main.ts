@@ -1,7 +1,7 @@
 import './styles.css';
 import { type Move, type State, canPlaceOnColumn, canGoToFoundation, dayKey, decodeMoves, seedKey, rankOf, suitOf } from '../shared/engine.ts';
 import { Game } from './game.ts';
-import { Table, type Loc } from './table.ts';
+import { Table, FLY_MS, type Loc } from './table.ts';
 import * as store from './store.ts';
 import * as api from './board.ts';
 import { dealLabel, dealUrl, fmtDay, fmtSecs, resultText, shareText, copyText } from './share.ts';
@@ -269,7 +269,7 @@ function moveFor(s: State, from: Loc, to: Loc): Move | null {
 
 function afterMove(): void {
   if (!game) return;
-  table.render(game.state);
+  table.renderAnimated(game.state);
   renderHud();
   if (game.outcome === 'won') void finishAttempt();
   else if (game.canAutoFinish()) offerAutoFinish();
@@ -282,10 +282,10 @@ function offerAutoFinish(): void {
   const run = () => {
     const step = () => {
       if (!game || !game.autoFinishStep()) return;
-      table.render(game.state);
+      table.renderAnimated(game.state);
       renderHud();
       if (game.outcome === 'won') void finishAttempt();
-      else setTimeout(step, 60);
+      else setTimeout(step, FLY_MS * 0.6);
     };
     step();
   };
@@ -849,7 +849,7 @@ giveupBtn.addEventListener('click', () => {
 });
 undoBtn.addEventListener('click', () => {
   if (game?.undo()) {
-    table.render(game.state);
+    table.renderAnimated(game.state);
     renderHud();
   }
 });
@@ -883,10 +883,10 @@ document.addEventListener('keydown', (e) => {
     const step = () => {
       if (!game || i >= moves.length || game.outcome) return;
       game.play(moves[i++]);
-      table.render(game.state);
+      table.renderAnimated(game.state);
       renderHud();
       if (game.outcome === 'won') void finishAttempt();
-      else setTimeout(step, 40);
+      else setTimeout(step, FLY_MS * 0.6);
     };
     step();
   }

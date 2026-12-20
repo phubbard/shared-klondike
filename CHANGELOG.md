@@ -14,6 +14,7 @@ All notable changes to Shared Klondike. Format follows Keep a Changelog.
 - History sheet: every day since launch plus every deal the group has played, with the group's tally, your own result and par; tap to play or replay an old deal, or open any date.
 - `GET /api/history?g=` returning per-deal aggregates for a group (index `results_grp_ts`; re-run `db/schema.sql` to add it).
 - Status bar under the header: a board button showing the group, par and the current leader (best official win, moves and time), and a Give up button, so neither needs the menu.
+- Card movement is animated: on every move, undo and auto-finish step, each card that changed place slides from where it was to where it is (FLIP over the re-render), and a card that turns face up in place flips. Honours `prefers-reduced-motion`.
 - "New challenge deal": mints an `adjective-noun-NN` seed word and shares the link; seed deals show up in the group's history once anyone posts.
 
 ### Changed

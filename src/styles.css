@@ -284,6 +284,22 @@ body {
   outline: 3px solid var(--marker);
   outline-offset: -1px;
 }
+.card.flying {
+  z-index: 40;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+}
+.card.flip {
+  animation: flip 220ms ease-out;
+}
+@keyframes flip {
+  0% {
+    transform: perspective(600px) rotateY(-90deg);
+  }
+  100% {
+    transform: perspective(600px) rotateY(0deg);
+  }
+}
 .card.shake {
   animation: shake 0.25s;
 }
@@ -312,8 +328,12 @@ body {
   box-shadow: 0 0 0 2px var(--marker) inset;
 }
 @media (prefers-reduced-motion: reduce) {
-  .card.shake {
+  .card.shake,
+  .card.flip {
     animation: none;
+  }
+  .card.flying {
+    transition: none;
   }
 }
 
